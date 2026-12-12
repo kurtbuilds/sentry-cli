@@ -1,4 +1,5 @@
 mod api;
+mod config;
 mod markdown;
 
 use anyhow::{Context, Result, bail};
@@ -22,14 +23,9 @@ struct Cli {
     #[arg(long, short, env = "SENTRY_PROJECT", global = true)]
     project: Option<String>,
 
-    /// Base URL of the Sentry instance
-    #[arg(
-        long,
-        env = "SENTRY_URL",
-        default_value = "https://sentry.io",
-        global = true
-    )]
-    url: String,
+    /// Base URL of the Sentry instance [default: https://sentry.io]
+    #[arg(long, env = "SENTRY_URL", global = true)]
+    url: Option<String>,
 
     #[command(subcommand)]
     command: Command,
@@ -117,16 +113,28 @@ fn main() -> Result<()> {
     let _ = dotenvy::dotenv();
     let cli = Cli::parse();
 
-    let token = cli
-        .auth_token
-        .context("no auth token: set SENTRY_AUTH_TOKEN or pass --auth-token")?;
-    let org = cli
-        .org
-        .context("no organization: set SENTRY_ORG or pass --org")?;
-    let client = api::Client::new(&cli.url, org, &token)?;
+    // Flags and environment variables win; the config file fills the gaps.
+    // Empty values (e.g. `SENTRY_PROJECT=`) count as unset.
+    let config = config::load()?;
+    let pick = |cli: Option<String>, file: Option<String>| {
+        cli.filter(|v| !v.is_empty())
+            .or(file.filter(|v| !v.is_empty()))
+    };
+    let config_hint = config::path()
+        .map(|p| format!(", or add it to {}", p.display()))
+        .unwrap_or_default();
+
+    let token = pick(cli.auth_token, config.auth_token).with_context(|| {
+        format!("no auth token: set SENTRY_AUTH_TOKEN, pass --auth-token{config_hint}")
+    })?;
+    let org = pick(cli.org, config.org)
+        .with_context(|| format!("no organization: set SENTRY_ORG, pass --org{config_hint}"))?;
+    let project = pick(cli.project, config.project);
+    let url = pick(cli.url, config.url).unwrap_or_else(|| "https://sentry.io".to_string());
+    let client = api::Client::new(&url, org, &token)?;
 
     match cli.command {
-        Command::List(args) => list(&client, cli.project.as_deref(), args),
+        Command::List(args) => list(&client, project.as_deref(), args),
         Command::Resolve {
             issues,
             in_next_release,

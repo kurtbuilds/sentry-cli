@@ -10,14 +10,27 @@ just install
 
 ## Configuration
 
-Set these in your environment or in a `.env` file in the current directory:
+Put your settings in `~/.config/sentry-cli/config.toml`:
 
-| Variable | Flag | Notes |
+```toml
+auth_token = "sntryu_..."   # required; needs event:read, and event:write to resolve
+org = "my-org"              # required; organization slug
+project = "my-project"      # optional; limits `list` to one project
+url = "https://sentry.io"   # optional; this is the default
+```
+
+Since it holds a token, keep the file private: `chmod 600 ~/.config/sentry-cli/config.toml`.
+The file location follows `$XDG_CONFIG_HOME`, and `$SENTRY_CONFIG` overrides it with an explicit path.
+
+Each setting can be overridden by an environment variable (also read from a `.env`
+file in the current directory) or a flag. Precedence: flag, then environment, then config file.
+
+| Config key | Variable | Flag |
 |---|---|---|
-| `SENTRY_AUTH_TOKEN` | `--auth-token` | Required. Needs `event:read`; `event:write` to resolve. |
-| `SENTRY_ORG` | `--org`, `-o` | Required. Organization slug. |
-| `SENTRY_PROJECT` | `--project`, `-p` | Optional. Limits `list` to one project. |
-| `SENTRY_URL` | `--url` | Optional. Defaults to `https://sentry.io`. |
+| `auth_token` | `SENTRY_AUTH_TOKEN` | `--auth-token` |
+| `org` | `SENTRY_ORG` | `--org`, `-o` |
+| `project` | `SENTRY_PROJECT` | `--project`, `-p` |
+| `url` | `SENTRY_URL` | `--url` |
 
 ## Usage
 
